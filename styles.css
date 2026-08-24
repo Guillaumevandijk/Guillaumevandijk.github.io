@@ -133,6 +133,10 @@ h1 {
   margin-bottom: 20px;
 }
 
+.chart-wrap--tall {
+  height: 280px;
+}
+
 .chart-wrap canvas {
   width: 100% !important;
   height: 100% !important;
@@ -162,6 +166,12 @@ h1 {
   color: #444;
 }
 
+.sleep-times-cell {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
 #sleepEditor {
   margin-bottom: 20px;
 }
@@ -181,9 +191,17 @@ h1 {
 }
 
 .sleep-fields input,
-.sleep-fields select {
+.sleep-fields select,
+.sleep-fields textarea {
   width: 100%;
   box-sizing: border-box;
+}
+
+.sleep-fields textarea {
+  min-height: 4.5rem;
+  padding: 8px;
+  font: inherit;
+  resize: vertical;
 }
 
 .chat-output {
@@ -815,6 +833,12 @@ button.sport-chip {
   box-shadow: inset 0 0 0 1px currentColor;
 }
 
+.sport-chip--skipped {
+  box-shadow: inset 0 0 0 1px currentColor;
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
 .sport-chip--add {
   background: #fff;
   color: #2563eb;
@@ -947,4 +971,117 @@ button.sport-chip {
   flex-direction: column;
   gap: 10px;
   margin-bottom: 16px;
+}
+
+.inbox-table-wrap {
+  overflow-x: auto;
+}
+
+.inbox-table {
+  width: 100%;
+  min-width: 420px;
+}
+
+.inbox-table th:nth-child(2),
+.inbox-table th:nth-child(3),
+.inbox-table td:nth-child(2),
+.inbox-table td:nth-child(3) {
+  width: 7.5rem;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.inbox-table td:first-child {
+  vertical-align: top;
+}
+
+.inbox-meta {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: #555;
+}
+
+.inbox-text {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.inbox-score {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.inbox-score-btn {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 14px;
+  background: #fff;
+}
+
+.inbox-score-btn--1 {
+  border: 2px solid #16a34a;
+  color: #16a34a;
+}
+
+.inbox-score-btn--1[aria-pressed="true"] {
+  background: #16a34a;
+  color: #fff;
+}
+
+.inbox-score-btn--2 {
+  border: 2px solid #ca8a04;
+  color: #ca8a04;
+}
+
+.inbox-score-btn--2[aria-pressed="true"] {
+  background: #ca8a04;
+  color: #fff;
+}
+
+.inbox-score-btn--3 {
+  border: 2px solid #dc2626;
+  color: #dc2626;
+}
+
+.inbox-score-btn--3[aria-pressed="true"] {
+  background: #dc2626;
+  color: #fff;
+}
+
+.nagelbijt-time {
+  margin: 4px 0 16px;
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.nagelbijt-actions {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.nagelbijt-start,
+.nagelbijt-stop {
+  flex: 1;
+  border: none;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 16px;
+  color: #fff;
+}
+
+.nagelbijt-start {
+  background: #16a34a;
+}
+
+.nagelbijt-stop {
+  background: #dc2626;
 }

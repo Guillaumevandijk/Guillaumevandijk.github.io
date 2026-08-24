@@ -1,6 +1,6 @@
 import { supabase, getTable } from './supabase-client.js'
 import { initAuth } from './auth.js'
-import { LONG_GOAL_KEYS, SHORT_GOAL_KEYS, saveProfile } from './profile.js'
+import { LONG_GOAL_KEYS, SHORT_GOAL_KEYS, saveProfile, getCachedEnabledPages } from './profile.js'
 
 const NOTES_TABLE = getTable('notes')
 
@@ -123,12 +123,29 @@ async function addNote() {
   await loadNotes()
 }
 
+function nagelbijtOn() {
+  return (profile?.enabled_pages ?? getCachedEnabledPages() ?? []).includes('nagelbijt')
+}
+
+async function syncNagelbijt() {
+  const section = document.getElementById('nagelbijtSection')
+  if (!section) return
+  const on = nagelbijtOn()
+  section.hidden = !on
+  if (!on) return
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return
+  const { mountNagelbijt } = await import('./nagelbijt.js')
+  await mountNagelbijt(section, user.id)
+}
+
 initAuth({
   onAuthenticated: loaded => {
     profile = loaded
     editingGoals = false
     renderGoals()
     loadNotes()
+    syncNagelbijt()
   },
 })
 

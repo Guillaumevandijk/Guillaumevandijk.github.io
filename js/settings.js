@@ -1,5 +1,5 @@
 import { initAuth } from './auth.js'
-import { PAGES, saveProfile, applyNav } from './profile.js'
+import { PAGES, ADMIN_PAGES, saveProfile, applyNav, getCachedIsAdmin, isInboxEnabled, markInboxPrefSaved } from './profile.js'
 import { supabase } from './supabase-client.js'
 import {
   dateOnly,
@@ -71,24 +71,34 @@ function todayKey() {
   return dateOnly(new Date())
 }
 
+function pagesToToggle() {
+  const pages = [...PAGES]
+  if (getCachedIsAdmin()) pages.push(...ADMIN_PAGES)
+  return pages
+}
+
 function renderPages() {
   const enabled = pagesEnabled()
   const list = document.getElementById('pagesList')
   list.innerHTML = ''
 
-  for (const page of PAGES) {
+  for (const page of pagesToToggle()) {
     const li = document.createElement('li')
     const label = document.createElement('label')
     const input = document.createElement('input')
     input.type = 'checkbox'
     input.dataset.page = page.key
-    input.checked = enabled.has(page.key)
+    input.checked = page.key === 'feedback'
+      ? isInboxEnabled([...enabled], true)
+      : enabled.has(page.key)
     label.append(
       input,
       document.createTextNode(
         page.key === 'run' || page.key === 'weight'
           ? ` ${page.label} (op sport pagina)`
-          : ` ${page.label}`
+          : page.key === 'nagelbijt'
+            ? ' Nagelbijt timer (op home)'
+            : ` ${page.label}`
       )
     )
     li.appendChild(label)
@@ -473,6 +483,7 @@ async function onPagesChange() {
   }
 
   profile = data
+  if (getCachedIsAdmin()) markInboxPrefSaved()
   applyNav(profile)
   renderPages()
   await refreshHabits()

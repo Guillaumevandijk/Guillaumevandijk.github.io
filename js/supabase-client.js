@@ -7,8 +7,10 @@ export const isLocal =
   location.hostname === 'localhost' ||
   location.hostname === '127.0.0.1'
 
-/** e.g. getTable('weight') → weight_dev locally, weight on GitHub Pages */
+/** e.g. getTable('weight') → weight_dev locally, weight on GitHub Pages.
+ *  Feedback is always the live table so local and production share one inbox. */
 export function getTable(baseName) {
+  if (baseName === 'feedback') return 'feedback'
   return isLocal ? `${baseName}_dev` : baseName
 }
 

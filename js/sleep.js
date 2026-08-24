@@ -65,7 +65,7 @@ function formatNightLabel(nightStart) {
   const end = parseDateKey(addDaysToKey(nightStart, 1))
   const startDay = start.getDate()
   const endPart = end.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })
-  return `Nacht ${startDay} op ${endPart}`
+  return `${startDay} op ${endPart}`
 }
 
 function timeForInput(value) {
@@ -251,17 +251,28 @@ function renderTable(rows) {
   for (const item of sorted) {
     const minutes = sleepMinutes(item.bedtime, item.wake_time)
     const tr = document.createElement('tr')
+    const timesTd = document.createElement('td')
+    timesTd.className = 'sleep-times-cell'
+    const bed = document.createElement('div')
+    bed.textContent = timeForInput(item.bedtime) || '—'
+    const wake = document.createElement('div')
+    wake.textContent = timeForInput(item.wake_time) || '—'
+    timesTd.append(bed, wake)
+
     const cells = [
       formatNightLabel(dateOnly(item.night_start)),
-      timeForInput(item.bedtime) || '—',
-      timeForInput(item.wake_time) || '—',
+      timesTd,
       minutes == null ? '—' : formatDuration(minutes),
       item.rating ?? '—',
       item.note?.trim() || '—',
     ]
-    for (const text of cells) {
+    for (const cell of cells) {
+      if (cell instanceof HTMLElement) {
+        tr.appendChild(cell)
+        continue
+      }
       const td = document.createElement('td')
-      td.textContent = text
+      td.textContent = cell
       tr.appendChild(td)
     }
     tableBody.appendChild(tr)

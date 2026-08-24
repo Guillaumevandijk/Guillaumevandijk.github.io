@@ -7,16 +7,47 @@ export const PAGES = [
   { key: 'voeding', href: 'voeding.html', label: 'Voeding' },
   { key: 'sleep', href: 'sleep.html', label: 'Slaap' },
   { key: 'ai', href: 'ai.html', label: 'AI' },
+  { key: 'nagelbijt', href: 'index.html', label: 'Nagelbijt' },
+]
+
+export const ADMIN_PAGES = [
+  { key: 'feedback', href: 'feedback.html', label: 'Inbox' },
 ]
 
 export const LONG_GOAL_KEYS = ['long_goal_1', 'long_goal_2', 'long_goal_3']
 export const SHORT_GOAL_KEYS = ['short_goal_1', 'short_goal_2', 'short_goal_3']
 
-const DEFAULT_PAGES = PAGES.map(page => page.key)
+const DEFAULT_PAGES = PAGES.filter(page => page.key !== 'nagelbijt').map(page => page.key)
 export const ALWAYS_VISIBLE = new Set(['home', 'settings'])
-export const NESTED_PAGES = new Set(['run', 'weight', 'habits'])
+export const NESTED_PAGES = new Set(['run', 'weight', 'habits', 'nagelbijt'])
+export const ADMIN_EMAIL = 'guillaumevandijk@gmail.com'
 
 const ENABLED_PAGES_CACHE_KEY = 'enabled_pages'
+const ADMIN_CACHE_KEY = 'is_admin'
+const INBOX_PREF_KEY = 'inbox_pref_set'
+
+export function isAdminEmail(email) {
+  return String(email ?? '').toLowerCase() === ADMIN_EMAIL
+}
+
+export function getCachedIsAdmin() {
+  return sessionStorage.getItem(ADMIN_CACHE_KEY) === '1'
+}
+
+function cacheIsAdmin(on) {
+  sessionStorage.setItem(ADMIN_CACHE_KEY, on ? '1' : '0')
+}
+
+export function markInboxPrefSaved() {
+  localStorage.setItem(INBOX_PREF_KEY, '1')
+}
+
+export function isInboxEnabled(enabledList, admin = getCachedIsAdmin()) {
+  if (!admin) return false
+  const enabled = enabledList ?? []
+  if (enabled.includes('feedback')) return true
+  return localStorage.getItem(INBOX_PREF_KEY) !== '1'
+}
 
 export function getCachedEnabledPages() {
   try {
@@ -35,6 +66,7 @@ function cacheEnabledPages(pages) {
 
 export function clearEnabledPagesCache() {
   sessionStorage.removeItem(ENABLED_PAGES_CACHE_KEY)
+  sessionStorage.removeItem(ADMIN_CACHE_KEY)
 }
 
 function profilesTable() {
@@ -100,22 +132,37 @@ export function isPageEnabled(key, enabledList) {
   return enabled.includes(key)
 }
 
-export function applyNav(profile) {
+export function applyNav(profile, email) {
   const enabledList = profile?.enabled_pages ?? getCachedEnabledPages() ?? DEFAULT_PAGES
   cacheEnabledPages(enabledList)
 
+  const admin = email != null ? isAdminEmail(email) : getCachedIsAdmin()
+  if (email != null) cacheIsAdmin(admin)
+
   document.querySelectorAll('.top-nav a[data-page]').forEach(link => {
     const key = link.dataset.page
+    if (key === 'feedback') {
+      link.hidden = !isInboxEnabled(enabledList, admin)
+      return
+    }
     if (ALWAYS_VISIBLE.has(key)) return
     link.hidden = !isPageEnabled(key, enabledList)
   })
 }
 
-export function redirectIfPageDisabled(profile) {
-  if (!profile) return
-
+export function redirectIfPageDisabled(profile, email) {
   const current = document.body.dataset.page
   if (!current || ALWAYS_VISIBLE.has(current)) return
+
+  if (current === 'feedback') {
+    const admin = email != null ? isAdminEmail(email) : getCachedIsAdmin()
+    if (!isInboxEnabled(profile?.enabled_pages ?? DEFAULT_PAGES, admin)) {
+      location.replace('index.html')
+    }
+    return
+  }
+
+  if (!profile) return
 
   const enabled = profile.enabled_pages ?? DEFAULT_PAGES
   if (isPageEnabled(current, enabled)) return

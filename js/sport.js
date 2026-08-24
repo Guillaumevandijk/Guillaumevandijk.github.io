@@ -24,7 +24,7 @@ let planningMode = false
 let showingTemplates = false
 let templates = []
 let enabledPages = []
-/** @type {{ dateKey: string, mode: 'pick' | 'actions' | 'complete' | 'edit', sessionId?: string } | null} */
+/** @type {{ dateKey: string, mode: 'pick' | 'actions' | 'complete' | 'skip' | 'edit', sessionId?: string } | null} */
 let editor = null
 
 function parseDateKey(key) {
@@ -292,6 +292,7 @@ function applyChipStyle(el, type, done) {
 
 function saveErrorMessage(error) {
   if (error?.code === '23505') return 'Die sport staat al op deze dag.'
+  if (error?.code === '23514') return 'Voor niet gegaan is een notitie verplicht. Voer de nieuwste sport-SQL uit in Supabase als je dat nog niet gedaan hebt.'
   if (error?.code === 'PGRST204') return 'Database is nog niet bijgewerkt. Voer de nieuwste sport-migratie uit.'
   return 'Kon niet opslaan. Ben je ingelogd?'
 }
@@ -303,16 +304,28 @@ function closeEditor() {
 
 function openPicker(dateKey) {
   if (availableTypesOn(dateKey).length === 0) {
-    alert('Alle sporten staan al op deze dag. Voeg er een toe in Profiel.')
+    alert('Alle sporten staan al op deze dag. Voeg er een toe in Instellingen.')
     return
   }
   editor = { dateKey, mode: 'pick' }
   renderEditor()
 }
 
+function openSkipForm() {
+  if (!editor) return
+  editor.mode = 'skip'
+  renderEditor()
+}
+
 function openSession(session) {
   const dateKey = dateOnly(session.session_date)
   if (!planningMode && dateKey > todayKey) return
+
+  if (session.status === 'skipped') {
+    editor = { dateKey, sessionId: session.id, mode: 'skip' }
+    renderEditor()
+    return
+  }
 
   if (!planningMode) {
     editor = { dateKey, sessionId: session.id, mode: 'complete' }
@@ -343,14 +356,19 @@ function fillChipStack(td, dateKey, items, { interactive, allowAdd }) {
   for (const session of items) {
     const type = typeById(session.sport_type_id)
     const chip = document.createElement(interactive ? 'button' : 'span')
-    chip.className = `sport-chip ${session.status === 'done' ? 'sport-chip--done' : 'sport-chip--planned'}`
+    const skipped = session.status === 'skipped'
+    const done = session.status === 'done'
+    chip.className = `sport-chip ${done ? 'sport-chip--done' : skipped ? 'sport-chip--skipped' : 'sport-chip--planned'}`
     chip.textContent = chipLabel(type?.name)
-    applyChipStyle(chip, type, session.status === 'done')
-    if (session.status === 'done') {
+    applyChipStyle(chip, type, done)
+    if (done) {
       const bits = []
       if (session.rating != null) bits.push(`Gevoel ${session.rating}`)
       if (session.note?.trim()) bits.push(session.note.trim())
       chip.title = bits.join(' · ') || type?.name || ''
+    } else if (skipped) {
+      const note = session.note?.trim()
+      chip.title = note ? `Niet gegaan — ${note}` : 'Niet gegaan'
     } else {
       chip.title = type ? `${type.name} — gepland` : 'Gepland'
     }
@@ -565,11 +583,17 @@ function renderActions(container) {
   intro.textContent = type ? `${type.name} staat gepland.` : 'Geplande sport'
   container.appendChild(intro)
 
-  appendActions(container, [
+  const actions = [
     { label: 'Wijzigen', onClick: () => { editor.mode = 'edit'; renderEditor() } },
+  ]
+  if (editor.dateKey <= todayKey) {
+    actions.push({ label: 'Niet gegaan', onClick: openSkipForm })
+  }
+  actions.push(
     { label: 'Verwijderen', danger: true, onClick: () => removeSession() },
     { label: 'Sluiten', onClick: closeEditor },
-  ])
+  )
+  appendActions(container, actions)
 }
 
 function sportSelect(selectedId, dateKey) {
@@ -621,20 +645,75 @@ function renderComplete(container) {
     markDone()
   })
   container.appendChild(form)
-  appendActions(form, [
-    { label: 'Opslaan', submit: true },
-    {
-      label: 'Annuleren',
-      onClick: () => {
-        if (planningMode && session?.status === 'planned') {
-          editor.mode = 'actions'
-          renderEditor()
-          return
-        }
-        closeEditor()
-      },
+  const completeActions = [{ label: 'Opslaan', submit: true }]
+  if (session?.status === 'planned') {
+    completeActions.push({ label: 'Niet gegaan', onClick: openSkipForm })
+  }
+  completeActions.push({
+    label: 'Annuleren',
+    onClick: () => {
+      if (planningMode && session?.status === 'planned') {
+        editor.mode = 'actions'
+        renderEditor()
+        return
+      }
+      closeEditor()
     },
-  ])
+  })
+  appendActions(form, completeActions)
+}
+
+function renderSkip(container) {
+  const session = sessionById(editor.sessionId)
+  const type = typeById(session?.sport_type_id)
+  const intro = document.createElement('p')
+  intro.className = 'settings-hint'
+  intro.textContent = type
+    ? `Waarom ben je niet naar ${type.name.toLowerCase()} gegaan?`
+    : 'Waarom ben je niet gegaan?'
+  container.appendChild(intro)
+
+  const form = document.createElement('form')
+  form.className = 'sleep-fields sport-complete-form'
+
+  const noteLabel = document.createElement('label')
+  noteLabel.className = 'sleep-note-label'
+  const noteInput = document.createElement('textarea')
+  noteInput.id = 'sportSkipNoteInput'
+  noteInput.rows = 3
+  noteInput.required = true
+  noteInput.placeholder = 'Verplicht'
+  if (session?.note) noteInput.value = session.note
+  noteLabel.append('Notitie', noteInput)
+  form.appendChild(noteLabel)
+
+  form.addEventListener('submit', event => {
+    event.preventDefault()
+    markSkipped()
+  })
+  container.appendChild(form)
+
+  const skipActions = [{ label: 'Opslaan', submit: true }]
+  if (session?.status === 'skipped') {
+    skipActions.push({ label: 'Verwijderen', danger: true, onClick: () => removeSession() })
+  }
+  skipActions.push({
+    label: 'Annuleren',
+    onClick: () => {
+      if (session?.status === 'skipped') {
+        closeEditor()
+        return
+      }
+      if (planningMode) {
+        editor.mode = 'actions'
+        renderEditor()
+        return
+      }
+      editor.mode = 'complete'
+      renderEditor()
+    },
+  })
+  appendActions(form, skipActions)
 }
 
 function renderEdit(container) {
@@ -718,6 +797,7 @@ function renderEditor() {
   if (editor.mode === 'pick') renderPicker(panel)
   else if (editor.mode === 'actions') renderActions(panel)
   else if (editor.mode === 'complete') renderComplete(panel)
+  else if (editor.mode === 'skip') renderSkip(panel)
   else if (editor.mode === 'edit') renderEdit(panel)
 
   panel.scrollIntoView({ block: 'nearest' })
@@ -740,11 +820,12 @@ function renderDoneTable() {
   })
 
   const done = sessions
-    .filter(item => item.status === 'done')
+    .filter(item => item.status === 'done' || item.status === 'skipped')
     .sort((a, b) => dateOnly(b.session_date).localeCompare(dateOnly(a.session_date)))
 
   for (const item of done) {
     const type = typeById(item.sport_type_id)
+    const skipped = item.status === 'skipped'
     const tr = document.createElement('tr')
     const cells = [
       parseDateKey(dateOnly(item.session_date)).toLocaleDateString('nl-NL', {
@@ -754,12 +835,12 @@ function renderDoneTable() {
       }),
       type?.name ?? '—',
     ]
-    if (showRun) cells.push(formatRunKind(item))
-    cells.push(item.rating ?? '—')
+    if (showRun) cells.push(skipped ? '—' : formatRunKind(item))
+    cells.push(skipped ? 'Niet gegaan' : (item.rating ?? '—'))
     if (showRun) {
       cells.push(
-        item.distance_km != null ? `${Number(item.distance_km)} km` : '—',
-        item.tempo_seconds != null ? formatTempo(item.tempo_seconds) : '—',
+        !skipped && item.distance_km != null ? `${Number(item.distance_km)} km` : '—',
+        !skipped && item.tempo_seconds != null ? formatTempo(item.tempo_seconds) : '—',
       )
     }
     cells.push(item.note?.trim() || '—')
@@ -933,6 +1014,38 @@ async function markDone() {
       renderAll()
       return
     }
+  }
+
+  replaceSession(data)
+  closeEditor()
+  renderAll()
+}
+
+async function markSkipped() {
+  const session = sessionById(editor.sessionId)
+  if (!session) return
+
+  const note = document.getElementById('sportSkipNoteInput')?.value.trim() ?? ''
+  if (!note) {
+    alert('Vul een notitie in waarom je niet gegaan bent.')
+    return
+  }
+
+  const { data, error } = await updateSportSession(editor.sessionId, {
+    status: 'skipped',
+    note,
+    rating: null,
+    distance_km: null,
+    tempo_seconds: null,
+    run_kind: null,
+    interval_sets: null,
+    interval_set_seconds: null,
+    interval_tempo_seconds: null,
+  })
+  if (error) {
+    console.error(error)
+    alert(saveErrorMessage(error))
+    return
   }
 
   replaceSession(data)

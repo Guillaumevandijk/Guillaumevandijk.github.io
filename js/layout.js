@@ -1,10 +1,11 @@
 import { supabase, getTable } from './supabase-client.js'
-import { PAGES, ALWAYS_VISIBLE, NESTED_PAGES, getCachedEnabledPages, isPageEnabled } from './profile.js'
+import { PAGES, ALWAYS_VISIBLE, NESTED_PAGES, getCachedEnabledPages, getCachedIsAdmin, isInboxEnabled, isPageEnabled } from './profile.js'
 
 const NAV_ITEMS = [
   { key: 'home', href: 'index.html', label: 'Home' },
   ...PAGES,
-  { key: 'settings', href: 'settings.html', label: 'Profiel' },
+  { key: 'feedback', href: 'feedback.html', label: 'Inbox' },
+  { key: 'settings', href: 'settings.html', label: 'Instellingen' },
 ]
 
 function loginSection() {
@@ -37,7 +38,9 @@ function navBar(currentPage) {
     link.dataset.page = item.key
     link.textContent = item.label
     if (item.key === currentPage) link.classList.add('active')
-    if (!ALWAYS_VISIBLE.has(item.key)) {
+    if (item.key === 'feedback') {
+      link.hidden = !isInboxEnabled(cached, getCachedIsAdmin())
+    } else if (!ALWAYS_VISIBLE.has(item.key)) {
       link.hidden = cached ? !isPageEnabled(item.key, cached) : true
     }
     nav.appendChild(link)
@@ -52,6 +55,7 @@ function currentPageLabel() {
 }
 
 function injectFeedback() {
+  if (document.body.dataset.page === 'feedback') return
   const appSection = document.getElementById('appSection')
   const logoutBtn = document.getElementById('logoutBtn')
   if (!logoutBtn) return

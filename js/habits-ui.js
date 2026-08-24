@@ -150,7 +150,7 @@ function renderCheckboxes() {
   if (habits.length === 0) {
     const li = document.createElement('li')
     li.className = 'settings-empty'
-    li.textContent = 'Nog geen gewoontes. Voeg ze toe in Profiel.'
+    li.textContent = 'Nog geen gewoontes. Voeg ze toe in Instellingen.'
     list.appendChild(li)
   }
 

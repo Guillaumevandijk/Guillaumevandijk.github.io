@@ -107,9 +107,10 @@ export async function initAuth({ onAuthenticated }) {
       showApp()
     }
 
+    const { data: { user } } = await supabase.auth.getUser()
     const profile = await loadOrCreateProfile()
-    applyNav(profile)
-    redirectIfPageDisabled(profile)
+    applyNav(profile, user?.email)
+    redirectIfPageDisabled(profile, user?.email)
     showApp()
     onAuthenticated(profile)
   }
