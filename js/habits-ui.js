@@ -17,8 +17,7 @@ let logsByDate = new Map()
 /** Dates where skip_after_run habits are waived (run day + day after). */
 let calveWaivedDates = new Set()
 let todayKey = ''
-let yesterdayKey = ''
-let editingYesterday = false
+let editDateKey = ''
 let trackingStart = ''
 let currentUserId = null
 let pageKey = ''
@@ -80,15 +79,8 @@ function buildCalveWaivedDates(runRows) {
   return waived
 }
 
-function canEditYesterday() {
-  return Boolean(yesterdayKey)
-}
-
 function habitsForDate(dateKey) {
-  return habitDefs.filter(habit => {
-    if (isHabitActiveOn(habit, dateKey)) return true
-    return dateKey === yesterdayKey && isHabitActiveOn(habit, todayKey)
-  })
+  return habitDefs.filter(habit => isHabitActiveOn(habit, dateKey))
 }
 
 function getActiveHabitsForDate(dateKey) {
@@ -124,32 +116,28 @@ function cellStyle(percent) {
 }
 
 function activeEditDateKey() {
-  return editingYesterday ? yesterdayKey : todayKey
+  return editDateKey || todayKey
 }
 
-function formatDayLabel(dateKey, prefix) {
-  const date = parseDateKey(dateKey)
-  const formatted = date.toLocaleDateString('nl-NL', {
+function formatDayLabel(dateKey) {
+  const formatted = parseDateKey(dateKey).toLocaleDateString('nl-NL', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
   })
-  return `${prefix} — ${formatted}`
+  return dateKey === todayKey ? `Vandaag — ${formatted}` : formatted
 }
 
-function renderYesterdayToggle() {
-  const btn = qs('[data-yesterday-toggle]')
-  if (!btn) return
+function canEditDate(dateKey) {
+  return Boolean(dateKey) && dateKey <= todayKey && (!trackingStart || dateKey >= trackingStart)
+}
 
-  if (!canEditYesterday()) {
-    btn.hidden = true
-    editingYesterday = false
-    return
-  }
-
-  btn.hidden = false
-  btn.setAttribute('aria-pressed', String(editingYesterday))
-  btn.classList.toggle('yesterday-toggle--active', editingYesterday)
+function selectEditDate(dateKey) {
+  if (!canEditDate(dateKey)) return
+  editDateKey = dateKey
+  renderCheckboxes()
+  renderGrid()
+  qs('[data-today-label]')?.scrollIntoView({ block: 'nearest' })
 }
 
 function renderCheckboxes() {
@@ -192,19 +180,7 @@ function renderCheckboxes() {
   }
 
   const title = qs('[data-today-label]')
-  if (title) {
-    title.textContent = editingYesterday
-      ? formatDayLabel(dateKey, 'Gisteren')
-      : formatDayLabel(todayKey, 'Vandaag')
-  }
-
-  renderYesterdayToggle()
-}
-
-function onYesterdayToggleClick() {
-  if (!canEditYesterday()) return
-  editingYesterday = !editingYesterday
-  renderCheckboxes()
+  if (title) title.textContent = formatDayLabel(dateKey)
 }
 
 async function onHabitToggle(event) {
@@ -236,11 +212,28 @@ async function onHabitToggle(event) {
   renderGrid()
 }
 
-function setGreyCell(td) {
+function markDayCell(td, dateKey) {
+  const label = parseDateKey(dateKey).toLocaleDateString('nl-NL', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  })
+  if (dateKey === activeEditDateKey()) td.classList.add('habits-cell--today')
+  if (!canEditDate(dateKey)) return
+  td.dataset.date = dateKey
+  td.classList.add('habits-cell--clickable')
+  td.tabIndex = 0
+  td.setAttribute('role', 'button')
+  td.setAttribute('aria-label', label)
+  td.title = label
+}
+
+function setGreyCell(td, dateKey) {
   td.className = 'habits-cell habits-cell--inactive'
   td.textContent = ''
   td.style.backgroundColor = ''
   td.style.color = ''
+  if (dateKey) markDayCell(td, dateKey)
 }
 
 function setPercentCell(td, dateKey) {
@@ -250,9 +243,7 @@ function setPercentCell(td, dateKey) {
   td.textContent = `${pct}%`
   td.style.backgroundColor = style.backgroundColor
   td.style.color = style.color
-  if (dateKey === todayKey) {
-    td.classList.add('habits-cell--today')
-  }
+  markDayCell(td, dateKey)
 }
 
 function isInTrackingRange(dateKey) {
@@ -296,7 +287,7 @@ function renderGrid() {
       const td = document.createElement('td')
 
       if (!isInTrackingRange(dateKey) || getActiveHabitsForDate(dateKey).length === 0) {
-        setGreyCell(td)
+        setGreyCell(td, dateKey)
       } else {
         setPercentCell(td, dateKey)
       }
@@ -320,7 +311,7 @@ function indexLogs(rows) {
 async function loadData() {
   if (!root) return
   todayKey = toLocalDateKey(getTodayDate())
-  yesterdayKey = addDaysToKey(todayKey, -1)
+  if (!editDateKey || editDateKey > todayKey) editDateKey = todayKey
 
   const { data: { user } } = await supabase.auth.getUser()
   currentUserId = user?.id ?? null
@@ -356,9 +347,7 @@ async function loadData() {
   const habitIds = new Set(habitDefs.map(habit => habit.id))
   indexLogs((logsResult.data ?? []).filter(row => habitIds.has(row.habit_id)))
   trackingStart = earliestTrackingDate()
-  if (editingYesterday && !canEditYesterday()) {
-    editingYesterday = false
-  }
+  if (editDateKey && !canEditDate(editDateKey)) editDateKey = todayKey
   root.hidden = !habitDefs.some(habit => isHabitActiveOn(habit, todayKey))
   if (root.hidden) return
   renderCheckboxes()
@@ -373,9 +362,6 @@ function ensureMarkup({ heading, showGrid = true }) {
   root.innerHTML = `
     <div class="habits-section-bar">
       ${heading ? `<h2>${heading}</h2>` : ''}
-      <button type="button" class="yesterday-toggle" data-yesterday-toggle aria-pressed="false">
-        Gisteren gedaan
-      </button>
     </div>
     <p class="habit-today-label" data-today-label></p>
     <ul class="habit-today" data-habit-checklist></ul>
@@ -399,10 +385,25 @@ function ensureMarkup({ heading, showGrid = true }) {
   `
 }
 
+function onGridClick(event) {
+  const cell = event.target.closest('td[data-date]')
+  if (!cell || !root.contains(cell)) return
+  selectEditDate(cell.dataset.date)
+}
+
+function onGridKeydown(event) {
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  const cell = event.target.closest('td[data-date]')
+  if (!cell || !root.contains(cell)) return
+  event.preventDefault()
+  selectEditDate(cell.dataset.date)
+}
+
 function bindOnce() {
   if (bound) return
   bound = true
-  qs('[data-yesterday-toggle]')?.addEventListener('click', onYesterdayToggleClick)
+  root.addEventListener('click', onGridClick)
+  root.addEventListener('keydown', onGridKeydown)
   onDevTodayChange(() => {
     const app = document.getElementById('appSection')
     if (app && !app.hidden) loadData()

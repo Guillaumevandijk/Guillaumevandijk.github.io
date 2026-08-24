@@ -414,6 +414,10 @@ th {
   z-index: 1;
 }
 
+.habits-cell--clickable {
+  cursor: pointer;
+}
+
 .habits-cell--short-sleep {
   box-shadow: inset 0 0 0 3px #dc2626;
   position: relative;

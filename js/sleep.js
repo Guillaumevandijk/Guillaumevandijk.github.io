@@ -125,11 +125,28 @@ function isInTrackingRange(dateKey, trackingStart) {
   return Boolean(trackingStart) && dateKey >= trackingStart && dateKey <= todayKey
 }
 
-function setGreyCell(td) {
+function canEditNight(dateKey) {
+  return Boolean(dateKey) && dateKey <= todayKey
+}
+
+function markSleepCell(td, dateKey) {
+  const label = formatNightLabel(dateKey)
+  if (dateKey === nightStartKey) td.classList.add('habits-cell--today')
+  if (!canEditNight(dateKey)) return
+  td.dataset.date = dateKey
+  td.classList.add('habits-cell--clickable')
+  td.tabIndex = 0
+  td.setAttribute('role', 'button')
+  td.setAttribute('aria-label', label)
+  td.title = label
+}
+
+function setGreyCell(td, dateKey) {
   td.className = 'habits-cell habits-cell--inactive'
   td.textContent = ''
   td.style.backgroundColor = ''
   td.style.color = ''
+  if (dateKey) markSleepCell(td, dateKey)
 }
 
 function updateDurationHint(bedtime, wakeTime) {
@@ -197,7 +214,7 @@ function renderGrid(rows) {
       const row = byNight.get(dateKey)
 
       if (!isInTrackingRange(dateKey, trackingStart) || !row) {
-        setGreyCell(td)
+        setGreyCell(td, dateKey)
       } else {
         const minutes = sleepMinutes(row.bedtime, row.wake_time)
         td.className = 'habits-cell'
@@ -210,12 +227,10 @@ function renderGrid(rows) {
           td.style.backgroundColor = '#94a3b8'
           td.style.color = '#fff'
         }
-        if (dateKey === nightStartKey) {
-          td.classList.add('habits-cell--today')
-        }
         if (minutes != null && minutes < 7 * 60) {
           td.classList.add('habits-cell--short-sleep')
         }
+        markSleepCell(td, dateKey)
       }
 
       tr.appendChild(td)
@@ -366,10 +381,36 @@ async function onNoteChange() {
   await savePatch({ note })
 }
 
+function selectNight(dateKey) {
+  if (!canEditNight(dateKey)) return
+  nightStartKey = dateKey
+  fillNightForm()
+  const fold = document.getElementById('sleepEditor')
+  fold.open = true
+  renderGrid(sleepRows)
+  fold.scrollIntoView({ block: 'nearest' })
+}
+
+function onSleepGridClick(event) {
+  const cell = event.target.closest('td[data-date]')
+  if (!cell) return
+  selectNight(cell.dataset.date)
+}
+
+function onSleepGridKeydown(event) {
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  const cell = event.target.closest('td[data-date]')
+  if (!cell) return
+  event.preventDefault()
+  selectNight(cell.dataset.date)
+}
+
 document.getElementById('bedtimeInput').addEventListener('change', onBedtimeChange)
 document.getElementById('wakeInput').addEventListener('change', onWakeChange)
 document.getElementById('ratingInput').addEventListener('change', onRatingChange)
 document.getElementById('noteInput').addEventListener('change', onNoteChange)
+document.getElementById('sleepGridBody').addEventListener('click', onSleepGridClick)
+document.getElementById('sleepGridBody').addEventListener('keydown', onSleepGridKeydown)
 
 onDevTodayChange(() => {
   const app = document.getElementById('appSection')
