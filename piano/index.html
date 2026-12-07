@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sheet Music Trainer</title>
+<!-- Add to Home Screen (iPhone): opens full screen, without Safari's bars -->
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Piano">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="sticky">
+<header class="top">
+  <div class="brand">🎹 Sheet Music Trainer</div>
+  <select id="songSel" title="Song"></select>
+  <button id="menuBtn" class="ghost" title="More options">☰</button>
+  <span class="spacer"></span>
+  <label class="inline opt">Show
+    <select id="viewSel">
+      <option value="all">Melody + piano</option>
+      <option value="piano">Piano only</option>
+      <option value="melody">Melody only</option>
+    </select>
+  </label>
+  <label class="inline opt" title="Write the letter name next to every note">
+    <input type="checkbox" id="namesChk"> Note names</label>
+  <label class="inline opt">Keys
+    <select id="labelSel">
+      <option value="c">C only</option>
+      <option value="all">All names</option>
+      <option value="none">None</option>
+    </select>
+  </label>
+  <button id="editBtn" class="ghost opt" title="Fix notes: click a bar to edit it next to the photo">✎ Edit</button>
+</header>
+
+<section class="controls">
+  <div class="tabs" id="modeTabs">
+    <button data-mode="listen">▶ Listen</button>
+    <button data-mode="step">⏭ Step through</button>
+    <button data-mode="practice" class="on">🎯 Practice</button>
+  </div>
+  <label class="inline opt">Part
+    <select id="handSel">
+      <option value="melody">Melody</option>
+      <option value="rh" selected>Right hand</option>
+      <option value="lh">Left hand</option>
+      <option value="both">Both hands</option>
+    </select>
+  </label>
+  <label class="inline opt">Bars <input type="number" id="fromIn" min="1" class="num"> – <input type="number" id="toIn" min="1" class="num"></label>
+  <label class="inline opt"><input type="checkbox" id="loopChk"> Loop</label>
+  <label class="inline opt">Tempo <input type="range" id="tempoIn" min="30" max="160" step="1"> <span id="tempoOut"></span></label>
+
+  <div class="modebox" data-for="listen">
+    <button id="playBtn" class="primary">▶ Play</button>
+    <button id="stopBtn">■ Stop</button>
+    <span class="hearing opt">Hear:
+      <label><input type="checkbox" class="hearChk" value="melody"> melody</label>
+      <label><input type="checkbox" class="hearChk" value="rh" checked> right</label>
+      <label><input type="checkbox" class="hearChk" value="lh" checked> left</label>
+    </span>
+  </div>
+  <div class="modebox" data-for="step">
+    <button id="stepBack">◀ Back</button>
+    <button id="stepNext" class="primary">Next ▶</button>
+    <span class="hint opt">← → keys also work. I play each note/chord, you read along.</span>
+  </div>
+  <div class="modebox on" data-for="practice">
+    <button id="showBtn" title="Play the notes you need now (space)">👂 Show me</button>
+    <button id="restartBtn">↺ Restart</button>
+    <label class="inline opt" title="Light up the keys you need on the piano"><input type="checkbox" id="hintChk" checked> Key hints</label>
+    <label class="inline opt" title="I play the other hand when you get a step right"><input type="checkbox" id="accChk" checked> Play other hand</label>
+    <label class="inline opt phoneonly">Keyboard
+      <select id="kbSel">
+        <option value="oct1">1 octave</option>
+        <option value="oct2">2 octaves</option>
+        <option value="swipe7">All keys · swipe (big)</option>
+        <option value="swipe14">All keys · swipe (small)</option>
+      </select></label>
+    <label class="inline opt" title="When on, the right letter counts in any octave: every C is a C, every F♯ is an F♯ (always on with the 1- and 2-octave phone keyboards)"><input type="checkbox" id="anyOctChk"> Any octave (every C is a C)</label>
+  </div>
+</section>
+
+<div class="status" id="status"></div>
+</div>
+<div class="warn" id="warn" hidden></div>
+
+<main id="scoreWrap">
+  <div id="score"></div>
+</main>
+
+<aside id="editor" hidden>
+  <div class="ed-head"><b id="edTitle">Bar</b> <button id="edClose" class="ghost">✕</button></div>
+  <p class="hint" id="edHow"><b>Click on the staff</b> of this bar to add a note ·
+    <b>click notes</b> (or a rest) to select them — then use the bar under them: length, ♯ ♭ ♮, 🗑 remove (or Delete key), ✕ / Esc to deselect ·
+    selecting <i>one note of a chord</i> and changing its length keeps the other notes as they are ·
+    <b>right-click</b> to add a note with ♯ / ♭ / ♮ ·
+    <button id="edUndo" class="ghost" disabled>↶ Undo</button> (⌘Z)</p>
+  <img id="edPhoto" alt="original page" title="Click to open full size">
+  <div class="ed-fields">
+    <label>Chords <input id="ed-chords" placeholder="Am7@0 D7@2"></label>
+    <label>Label <input id="ed-label"></label>
+    <label>Melody <textarea id="ed-melody" rows="2"></textarea><small></small></label>
+    <label>Right hand <textarea id="ed-rh" rows="2"></textarea><small></small></label>
+    <label>Right hand 2 <textarea id="ed-rh2" rows="1"></textarea><small></small></label>
+    <label>Left hand <textarea id="ed-lh" rows="2"></textarea><small></small></label>
+    <label>Left hand 2 <textarea id="ed-lh2" rows="1"></textarea><small></small></label>
+    <p class="hint">Notes: <code>C4</code> = middle C, <code>F#5</code>, <code>Bb3</code>; chord <code>[C4 E4 G4]</code>; rest <code>r</code>.
+      Lengths: <code>/1 /2 /4 /8 /16</code>, dotted <code>/4.</code>, triplet <code>/8t</code>, tie <code>/8~</code>.</p>
+    <div class="row"><button id="edApply" class="primary">Apply</button> <button id="edSave">💾 Save</button> <span id="edMsg"></span></div>
+  </div>
+</aside>
+
+<footer class="pianobar">
+  <button id="floatPlay" class="floatplay" title="Play / pause (space)">▶</button>
+  <div class="pianoinfo"><span id="midiInfo">Click keys, use your computer keyboard (A W S E D F T G Y H U J K = C…C, Z/X octave) or plug in a MIDI keyboard.</span>
+    <label title="Turn off when your own piano makes the sound (Show me, Listen and the other hand still play)"><input type="checkbox" id="keySoundChk" checked> 🔊 Sound when I play</label>
+    <button id="pianoBtn" title="Hide the on-screen keyboard (your MIDI piano and computer keys keep working)">Hide keyboard ▾</button></div>
+  <div class="pianoscroll"><div id="piano"></div></div>
+</footer>
+
+
+<div id="loginBox" class="loginbox" hidden>
+  <form id="loginForm">
+    <h2>🎹 Sign in</h2>
+    <p>Your songs are private. Use the same account as the rest of the website.</p>
+    <input name="email" type="email" placeholder="E-mail" autocomplete="username" required>
+    <input name="password" type="password" placeholder="Password" autocomplete="current-password" required>
+    <button class="primary">Sign in</button>
+    <p id="loginErr" class="loginerr"></p>
+  </form>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
