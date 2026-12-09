@@ -529,7 +529,7 @@ function openEditor(n) {
   selection = [];
   st.editN = n;
   $('#editor').hidden = false;
-  $('#edTitle').textContent = `Bar ${n}` + (raw.page ? ` (page ${raw.page})` : '');
+  $('#edTitle').textContent = `Bar ${raw.num ?? n}` + (raw.page ? ` (page ${raw.page})` : '');
   const src = raw.page && st.raw.pages ? st.raw.pages[raw.page] : null;
   $('#edPhoto').hidden = !src;
   if (src) backend.photoUrl(st.slug, src).then(u => { if (st.editN === n) $('#edPhoto').src = u; });

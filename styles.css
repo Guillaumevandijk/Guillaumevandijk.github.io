@@ -1085,3 +1085,18 @@ button.sport-chip {
 .nagelbijt-stop {
   background: #dc2626;
 }
+
+/* link to the piano practice app (/piano/) on the home page */
+.piano-link {
+  display: block;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: #2563eb;
+  color: #fff;
+  font-weight: 600;
+  font-size: 1.05rem;
+  text-align: center;
+  text-decoration: none;
+}
+.piano-link:hover { background: #1d4ed8; }

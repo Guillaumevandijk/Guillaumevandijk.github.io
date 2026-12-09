@@ -164,7 +164,7 @@ export function renderScore(container, song, opts = {}) {
         parts.push(`<path class="ending" d="M${f1(mx + 3)},${top - 26} V${top - 40} H${f1(mx + mw - 6)}"/>`);
         parts.push(`<text class="ending-t" x="${f1(mx + 7)}" y="${top - 29}">${esc(m.ending)}.</text>`);
       }
-      parts.push(`<text class="mnum" x="${f1(mx + 2)}" y="${top - 6}">${m.n}</text>`);
+      parts.push(`<text class="mnum" x="${f1(mx + 2)}" y="${top - 6}">${m.num ?? m.n}</text>`);
       for (const c of m.chordList) parts.push(`<text class="chord" x="${f1(xAt(c.at) - 2)}" y="${top - (m.ending ? 46 : 26)}">${esc(c.name)}</text>`);
 
       // staves
