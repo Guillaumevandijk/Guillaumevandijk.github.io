@@ -111,6 +111,7 @@ async function openSong(slug) {
   st.slug = slug;
   store.set('song', slug);
   st.raw = await backend.getSong(slug);
+  $('#edSave').hidden = !backend.canSave(slug);
   st.tempo = store.get(`tempo:${slug}`, st.raw.tempo || 80);
   $('#tempoIn').value = st.tempo;
   $('#tempoOut').textContent = st.tempo + ' bpm';

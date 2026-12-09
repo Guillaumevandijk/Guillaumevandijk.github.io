@@ -21,10 +21,12 @@ const local = {
     const j = await res.json();
     return j.ok ? { ok: true, msg: 'Saved ✓ (old version kept as song.json.bak)' } : { ok: false, msg: 'Error: ' + j.error };
   },
+  canSave() { return true; },
   async signOut() {},
 };
 
 let sb = null, user = null;
+const owners = new Map(); // slug -> owner user id (own songs win over shared ones)
 const urlCache = new Map();
 
 async function client() {
@@ -64,17 +66,23 @@ const cloud = {
     user = data.session?.user || await askLogin(sb);
   },
   async listSongs() {
-    const { data, error } = await sb.from('piano_songs').select('slug, title, artist').order('title');
+    const { data, error } = await sb.from('piano_songs').select('slug, title, artist, user_id').order('title');
     if (error) throw error;
-    return data;
+    owners.clear();
+    for (const r of data) if (!owners.has(r.slug) || r.user_id === user.id) owners.set(r.slug, r.user_id);
+    return [...owners].map(([slug, uid]) => {
+      const r = data.find(x => x.slug === slug && x.user_id === uid);
+      return { slug, title: r.title + (uid === user.id ? '' : ' (shared)'), artist: r.artist };
+    });
   },
+  canSave(slug) { return owners.get(slug) === user.id; },
   async getSong(slug) {
-    const { data, error } = await sb.from('piano_songs').select('data').eq('slug', slug).single();
+    const { data, error } = await sb.from('piano_songs').select('data').eq('slug', slug).eq('user_id', owners.get(slug)).single();
     if (error) throw error;
     return data.data;
   },
   async photoUrl(slug, src) {
-    const path = `${user.id}/${slug}/${src}`;
+    const path = `${owners.get(slug)}/${slug}/${src}`;
     const hit = urlCache.get(path);
     if (hit && hit.until > Date.now()) return hit.url;
     const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(path, 3600);
@@ -83,6 +91,7 @@ const cloud = {
     return data.signedUrl;
   },
   async saveSong(slug, raw) {
+    if (!this.canSave(slug)) return { ok: false, msg: 'This song is shared with you: you can change it here, but not save it.' };
     const { error } = await sb.from('piano_songs')
       .update({ data: raw, title: raw.title || slug, artist: raw.artist || '' })
       .eq('slug', slug).eq('user_id', user.id);
